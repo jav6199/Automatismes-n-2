@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Automatismes chronométrés</title>
+
+<!-- MathJax -->
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    height: 100vh;
+    background: linear-gradient(135deg, #eef2f7, #e2e8f0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.panel {
+    width: 70%;
+    max-width: 900px;
+    background: white;
+    border-radius: 18px;
+    padding: 40px;
+    text-align: center;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+}
+
+.question {
+    font-size: 2em;
+    margin: 30px 0;
+}
+
+.choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 35px;
+}
+
+.choice {
+    padding: 18px;
+    font-size: 1.3em;
+    border-radius: 12px;
+    border: 3px solid #94a3b8;
+    background: #f8fafc;
+}
+
+.progress-container {
+    width: 100%;
+    height: 18px;
+    background: rgba(0,0,0,0.15);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #22c0c5, #e49ce6);
+}
+
+.controls {
+    margin-top: 30px;
+    display: flex;
+    justify-content: center;
+    gap: 25px;
+}
+
+button {
+    font-size: 1.2em;
+    padding: 10px 25px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#final {
+    display: none;
+    text-align: left;
+}
+
+#final h2 {
+    text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<div class="panel" id="activity">
+    <div class="question" id="question"></div>
+
+    <div class="choices" id="choices"></div>
+
+    <div class="progress-container">
+        <div class="progress-bar" id="bar"></div>
+    </div>
+
+    <div class="controls">
+        <button id="prevBtn">⏮</button>
+        <button id="btn">▶ Démarrer</button>
+        <button id="nextBtn">⏭</button>
+    </div>
+</div>
+
+<div class="panel" id="final">
+    <h2>Récapitulatif des questions</h2>
+    <ol id="listeFinale"></ol>
+</div>
+<audio id="audioFin" src="son.wav" preload="auto"></audio>
+
+<script>
+/* PARAMÈTRES */
+const duree = 40 * 1000;
+const tick = 50;
+
+function arbrePondere(pA, pB_A, pB_nonA) {
+  return `
+<svg width="420" height="240" viewBox="0 0 420 240" style="display:block;margin:20px auto;">
+  <!-- Lignes -->
+  <line x1="40" y1="120" x2="160" y2="60" stroke="black" />
+  <line x1="40" y1="120" x2="160" y2="180" stroke="black" />
+  <line x1="160" y1="60" x2="300" y2="30" stroke="black" />
+  <line x1="160" y1="60" x2="300" y2="90" stroke="black" />
+  <line x1="160" y1="180" x2="300" y2="150" stroke="black" />
+  <line x1="160" y1="180" x2="300" y2="210" stroke="black" />
+
+  <!-- Textes -->
+  <text x="10" y="125"></text>
+
+  <text x="130" y="55">A</text>
+  <text x="130" y="210">
+  <tspan style="text-decoration: overline;">A</tspan>
+</text>
+
+  <text x="310" y="35">B</text>
+  <text x="310" y="95"><tspan style="text-decoration: overline;">B</tspan>
+</text>
+  <text x="310" y="155">B</text>
+  <text x="310" y="215"><tspan style="text-decoration: overline;">B</tspan>
+</text>
+
+  <!-- Probabilités -->
+  <text x="80" y="85" font-size="20">${pA}</text>
+  <text x="80" y="170" font-size="20">${1-pA}</text>
+
+  <text x="230" y="35" font-size="20">${pB_A}</text>
+  <text x="230" y="100" font-size="20">${1-pB_A}</text>
+
+  <text x="230" y="150" font-size="20">${pB_nonA}</text>
+  <text x="230" y="220" font-size="20">${1-pB_nonA}</text>
+</svg>`;
+}
+
+
+/* QUESTIONS QCM */
+const questions = [{
+  enonce: `
+On considère l'arbre pondéré suivant :
+${arbrePondere(0.6, 0.4, 0.1)}
+Calculer \\(P(B\\cap \\overline A)\\).
+`,
+  choix: ["\\(0,1\\)", "\\(0,4\\)", "\\(0,36\\)", "\\(0,04\\)"]
+},
+  {
+    enonce: "Calculer la dérivée de : \\(f(x)=(2x-5)^3\\)",
+    choix: ["\\(f'(x)=3(2x-5)^2\\)", "\\(f'(x)=6(2x-5)^2\\)", "\\(f'(x)=6x^2\\)", "\\(f'(x)=-15(2x-5)^2\\)"]
+  },
+  {
+    enonce: "Soit \\((u_n)\\) définie par \\(u_n=-n^2-5n+4\\). Calculer \\(u_{10}\\).",
+    choix: ["\\(54\\)", "\\(-154\\)", "\\(-146\\)", "\\(-46\\)"]
+  },
+  { 
+    enonce: "Augmenter une valeur de 19 %  revient à la multiplier par : ",
+    choix: [" \\(0,81\\)", "\\(0,19\\)", "\\(1,019\\)", "\\(1,19\\)"]
+  },
+  {
+    enonce: "Développer : \\((x+1)^2\\)",
+    choix: ["\\(x^2+1\\)", "\\(x^2+2x+1\\)", "\\(x^2+x+1\\)", "\\(2x^2+1\\)"]
+  }
+];
+
+let index = 0;
+let temps = duree;
+let timer = null;
+let enCours = false;
+
+const q = document.getElementById("question");
+const bar = document.getElementById("bar");
+const btn = document.getElementById("btn");
+const audio = document.getElementById("audioFin");
+const choicesDiv = document.getElementById("choices");
+
+function afficherQuestion() {
+    if (index >= questions.length) {
+        terminer();
+        return;
+    }
+
+    q.innerHTML = questions[index].enonce;
+    choicesDiv.innerHTML = "";
+
+    questions[index].choix.forEach(c => {
+        const div = document.createElement("div");
+        div.className = "choice";
+        div.innerHTML = c;
+        choicesDiv.appendChild(div);
+    });
+
+    temps = duree;
+    bar.style.width = "100%";
+    clearInterval(timer);
+    enCours = false;
+    btn.textContent = "▶ Démarrer";
+
+    MathJax.typesetPromise();
+}
+
+function demarrer() {
+    if (enCours) return;
+    enCours = true;
+    btn.textContent = "⏸ Pause";
+
+    timer = setInterval(() => {
+        temps -= tick;
+        bar.style.width = Math.max(0, temps / duree * 100) + "%";
+
+        if (temps <= 0) {
+            audio.currentTime = 0;
+            audio.play();
+            index++;
+            afficherQuestion();
+        }
+    }, tick);
+}
+
+function pause() {
+    enCours = false;
+    btn.textContent = "▶ Démarrer";
+    clearInterval(timer);
+}
+
+function terminer() {
+    clearInterval(timer);
+    document.getElementById("activity").style.display = "none";
+    document.getElementById("final").style.display = "block";
+
+    const liste = document.getElementById("listeFinale");
+    questions.forEach(q => {
+        const li = document.createElement("li");
+        li.innerHTML = q.enonce + "<br><em>" + q.choix.join(" — ") + "</em>";
+        liste.appendChild(li);
+    });
+
+    MathJax.typesetPromise();
+}
+
+/* BOUTONS */
+btn.onclick = () => enCours ? pause() : demarrer();
+
+document.getElementById("nextBtn").onclick = () => {
+    if (index < questions.length) index++;
+    afficherQuestion();
+};
+
+document.getElementById("prevBtn").onclick = () => {
+    if (index > 0) index--;
+    afficherQuestion();
+};
+
+afficherQuestion();
+</script>
+
+</body>
+</html>
